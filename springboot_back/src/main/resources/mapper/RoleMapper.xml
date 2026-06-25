@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.RoleMapper">
+
+    <!-- 角色列映射 -->
+    <resultMap id="RoleResultMap" type="com.campus.lostfound.entity.SysRole">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="role_code" property="roleCode" jdbcType="VARCHAR"/>
+        <result column="role_name" property="roleName" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 查询所有角色 -->
+    <select id="findAll" resultMap="RoleResultMap">
+        SELECT
+            id,                     /* 角色ID */
+            role_code,              /* 角色编码 */
+            role_name,              /* 角色名称 */
+            create_time             /* 创建时间 */
+        FROM sys_role
+        WHERE role_code IN ('STUDENT', 'ADMIN')
+        ORDER BY id ASC
+    </select>
+
+    <select id="findByCode" resultMap="RoleResultMap">
+        SELECT
+            id,
+            role_code,
+            role_name,
+            create_time
+        FROM sys_role
+        WHERE role_code = #{roleCode, jdbcType=VARCHAR}
+    </select>
+
+    <!-- 根据用户ID查询角色 -->
+    <select id="findRolesByUserId" resultMap="RoleResultMap">
+        SELECT
+            r.id,                   /* 角色ID */
+            r.role_code,            /* 角色编码 */
+            r.role_name,            /* 角色名称 */
+            r.create_time           /* 创建时间 */
+        FROM sys_role r
+        <!-- 联查用户角色关联表 -->
+        INNER JOIN sys_user_role ur ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId, jdbcType=BIGINT}
+        ORDER BY r.id ASC
+    </select>
+
+</mapper>

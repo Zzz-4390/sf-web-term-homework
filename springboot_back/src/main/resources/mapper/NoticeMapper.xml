@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.NoticeMapper">
+
+    <!-- 通知列映射 -->
+    <resultMap id="NoticeResultMap" type="com.campus.lostfound.entity.SystemNotice">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="receiver_id" property="receiverId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="VARCHAR"/>
+        <result column="notice_type" property="noticeType" jdbcType="TINYINT"/>
+        <result column="business_id" property="businessId" jdbcType="BIGINT"/>
+        <result column="read_status" property="readStatus" jdbcType="TINYINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 用户通知分页 -->
+    <select id="selectUserNoticePage" resultMap="NoticeResultMap">
+        SELECT
+            id,                         /* 通知ID */
+            receiver_id,                /* 接收用户ID */
+            title,                      /* 通知标题 */
+            content,                    /* 通知内容 */
+            notice_type,                /* 通知类型 */
+            business_id,                /* 关联业务ID */
+            read_status,                /* 阅读状态 */
+            create_time                 /* 创建时间 */
+        FROM system_notice
+        WHERE receiver_id = #{receiverId, jdbcType=BIGINT}
+        <if test="readStatus != null">
+            <!-- 按阅读状态筛选 -->
+            AND read_status = #{readStatus, jdbcType=TINYINT}
+        </if>
+        <if test="noticeType != null">
+            <!-- 按通知类型筛选 -->
+            AND notice_type = #{noticeType, jdbcType=TINYINT}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset, jdbcType=INTEGER}, #{pageSize, jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计通知总数 -->
+    <select id="countUserNoticePage" resultType="long">
+        SELECT COUNT(*)                    /* 统计通知总数 */
+        FROM system_notice
+        WHERE receiver_id = #{receiverId, jdbcType=BIGINT}
+        <if test="readStatus != null">
+            AND read_status = #{readStatus, jdbcType=TINYINT}
+        </if>
+        <if test="noticeType != null">
+            AND notice_type = #{noticeType, jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <!-- 创建通知 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO system_notice (
+            receiver_id,          /* 接收用户ID */
+            title,                /* 通知标题 */
+            content,              /* 通知内容 */
+            notice_type,          /* 通知类型 */
+            business_id           /* 关联业务ID */
+        ) VALUES (
+            #{receiverId, jdbcType=BIGINT},
+            #{title, jdbcType=VARCHAR},
+            #{content, jdbcType=VARCHAR},
+            #{noticeType, jdbcType=TINYINT},
+            #{businessId, jdbcType=BIGINT}
+        )
+    </insert>
+
+    <!-- 标记已读 -->
+    <update id="updateReadStatus">
+        UPDATE system_notice
+        <set>
+            read_status = 1,                /* 标记为已读 */
+            create_time = create_time       /* 保持创建时间不变 */
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 统计未读数量 -->
+    <select id="countUnread" resultType="int">
+        SELECT COUNT(*)                    /* 统计未读通知数量 */
+        FROM system_notice
+        WHERE receiver_id = #{receiverId, jdbcType=BIGINT}
+          AND read_status = 0              /* 未读状态 */
+    </select>
+
+    <!-- 全部标记为已读 -->
+    <update id="markAllAsRead">
+        UPDATE system_notice
+        SET read_status = 1                /* 标记为已读 */
+        WHERE receiver_id = #{receiverId, jdbcType=BIGINT}
+          AND read_status = 0              /* 仅更新未读记录 */
+    </update>
+
+</mapper>

@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.ClaimMapper">
+
+    <!-- 认领申请列映射 -->
+    <resultMap id="ClaimResultMap" type="com.campus.lostfound.entity.ClaimApplication">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="claim_no" property="claimNo" jdbcType="VARCHAR"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="applicant_id" property="applicantId" jdbcType="BIGINT"/>
+        <result column="proof_desc" property="proofDesc" jdbcType="VARCHAR"/>
+        <result column="proof_image_url" property="proofImageUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="TINYINT"/>
+        <result column="audit_user_id" property="auditUserId" jdbcType="BIGINT"/>
+        <result column="audit_remark" property="auditRemark" jdbcType="VARCHAR"/>
+        <result column="audit_time" property="auditTime" jdbcType="TIMESTAMP"/>
+        <result column="pickup_time" property="pickupTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <!-- 联查字段：物品标题 -->
+        <result column="item_title" property="itemTitle" jdbcType="VARCHAR"/>
+        <!-- 联查字段：物品封面图 -->
+        <result column="item_image_url" property="itemImageUrl" jdbcType="VARCHAR"/>
+        <!-- 联查字段：申请人真实姓名 -->
+        <result column="applicant_name" property="applicantName" jdbcType="VARCHAR"/>
+        <!-- 联查字段：申请人头像 -->
+        <result column="applicant_avatar" property="applicantAvatar" jdbcType="VARCHAR"/>
+        <!-- 联查字段：发布人真实姓名 -->
+        <result column="owner_name" property="ownerName" jdbcType="VARCHAR"/>
+        <!-- 联查字段：物品状态 -->
+        <result column="item_status" property="itemStatus" jdbcType="TINYINT"/>
+    </resultMap>
+
+    <!-- 查询认领申请详情，联查物品标题、申请人姓名 -->
+    <select id="selectClaimById" resultMap="ClaimResultMap">
+        SELECT
+            ca.id,                         /* 认领申请ID */
+            ca.claim_no,                   /* 申请编号 */
+            ca.item_id,                    /* 物品ID */
+            ca.applicant_id,               /* 申请人ID */
+            ca.proof_desc,                 /* 认领凭证 */
+            ca.proof_image_url,            /* 凭证图片 */
+            ca.status,                     /* 审核状态 */
+            ca.audit_user_id,              /* 审核管理员ID */
+            ca.audit_remark,               /* 审核意见 */
+            ca.audit_time,                 /* 审核时间 */
+            ca.pickup_time,                /* 预约认领时间 */
+            ca.create_time,                /* 申请时间 */
+            ca.update_time,                /* 更新时间 */
+            i.title AS item_title,         /* 联查：物品标题 */
+            i.image_url AS item_image_url, /* 联查：物品封面图 */
+            u.real_name AS applicant_name, /* 联查：申请人真实姓名 */
+            u.avatar_url AS applicant_avatar /* 联查：申请人头像 */
+        FROM claim_application ca
+        LEFT JOIN lost_found_item i ON ca.item_id = i.id
+        LEFT JOIN sys_user u ON ca.applicant_id = u.id
+        WHERE ca.id = #{id, jdbcType=BIGINT}
+    </select>
+
+    <!-- 我的认领申请分页，联查物品信息 -->
+    <select id="selectMyClaimsPage" resultMap="ClaimResultMap">
+        SELECT
+            ca.id,                         /* 认领申请ID */
+            ca.claim_no,                   /* 申请编号 */
+            ca.item_id,                    /* 物品ID */
+            ca.applicant_id,               /* 申请人ID */
+            ca.proof_desc,                 /* 认领凭证 */
+            ca.proof_image_url,            /* 凭证图片 */
+            ca.status,                     /* 审核状态 */
+            ca.audit_user_id,              /* 审核管理员ID */
+            ca.audit_remark,               /* 审核意见 */
+            ca.audit_time,                 /* 审核时间 */
+            ca.pickup_time,                /* 预约认领时间 */
+            ca.create_time,                /* 申请时间 */
+            ca.update_time,                /* 更新时间 */
+            i.title AS item_title,         /* 联查：物品标题 */
+            i.image_url AS item_image_url, /* 联查：物品封面图 */
+            i.item_type AS item_type,      /* 联查：物品类型 */
+            i.status AS item_status,       /* 联查：物品状态 */
+            i.owner_id AS owner_id,        /* 联查：发布人ID */
+            owner.real_name AS owner_name  /* 联查：发布人真实姓名 */
+        FROM claim_application ca
+        LEFT JOIN lost_found_item i ON ca.item_id = i.id
+        LEFT JOIN sys_user owner ON i.owner_id = owner.id
+        WHERE ca.applicant_id = #{applicantId, jdbcType=BIGINT}
+        <if test="status != null">
+            <!-- 按申请状态筛选 -->
+            AND ca.status = #{status, jdbcType=TINYINT}
+        </if>
+        ORDER BY ca.create_time DESC
+        LIMIT #{offset, jdbcType=INTEGER}, #{pageSize, jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计我的申请总数 -->
+    <select id="countMyClaimsPage" resultType="long">
+        SELECT COUNT(*)                    /* 统计我的申请总数 */
+        FROM claim_application ca
+        WHERE ca.applicant_id = #{applicantId, jdbcType=BIGINT}
+        <if test="status != null">
+            AND ca.status = #{status, jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <!-- 管理员审核列表分页 -->
+    <select id="selectClaimAuditPage" resultMap="ClaimResultMap">
+        SELECT
+            ca.id,                         /* 认领申请ID */
+            ca.claim_no,                   /* 申请编号 */
+            ca.item_id,                    /* 物品ID */
+            ca.applicant_id,               /* 申请人ID */
+            ca.proof_desc,                 /* 认领凭证 */
+            ca.proof_image_url,            /* 凭证图片 */
+            ca.status,                     /* 审核状态 */
+            ca.audit_user_id,              /* 审核管理员ID */
+            ca.audit_remark,               /* 审核意见 */
+            ca.audit_time,                 /* 审核时间 */
+            ca.pickup_time,                /* 预约认领时间 */
+            ca.create_time,                /* 申请时间 */
+            ca.update_time,                /* 更新时间 */
+            i.title AS item_title,         /* 联查：物品标题 */
+            i.image_url AS item_image_url, /* 联查：物品封面图 */
+            i.status AS item_status,       /* 联查：物品当前状态 */
+            applicant.real_name AS applicant_name,   /* 联查：申请人真实姓名 */
+            applicant.avatar_url AS applicant_avatar,/* 联查：申请人头像 */
+            owner.real_name AS owner_name            /* 联查：发布人真实姓名 */
+        FROM claim_application ca
+        LEFT JOIN lost_found_item i ON ca.item_id = i.id
+        LEFT JOIN sys_user applicant ON ca.applicant_id = applicant.id
+        LEFT JOIN sys_user owner ON i.owner_id = owner.id
+        <where>
+            <if test="status != null">
+                <!-- 按审核状态筛选 -->
+                AND ca.status = #{status, jdbcType=TINYINT}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                <!-- 关键词模糊匹配申请编号、物品标题、申请人姓名 -->
+                AND (ca.claim_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR applicant.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY ca.create_time DESC
+        LIMIT #{offset, jdbcType=INTEGER}, #{pageSize, jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计审核列表总数 -->
+    <select id="countClaimAuditPage" resultType="long">
+        SELECT COUNT(*)                    /* 统计审核列表总数 */
+        FROM claim_application ca
+        LEFT JOIN lost_found_item i ON ca.item_id = i.id
+        LEFT JOIN sys_user applicant ON ca.applicant_id = applicant.id
+        <where>
+            <if test="status != null">
+                AND ca.status = #{status, jdbcType=TINYINT}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (ca.claim_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR applicant.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询同一用户对同一物品的未结束申请 -->
+    <select id="selectPendingClaimByItemAndUser" resultMap="ClaimResultMap">
+        SELECT
+            ca.id,                         /* 认领申请ID */
+            ca.claim_no,                   /* 申请编号 */
+            ca.item_id,                    /* 物品ID */
+            ca.applicant_id,               /* 申请人ID */
+            ca.status                      /* 审核状态 */
+        FROM claim_application ca
+        WHERE ca.item_id = #{itemId, jdbcType=BIGINT}
+          AND ca.applicant_id = #{applicantId, jdbcType=BIGINT}
+          AND ca.status IN (1, 2)          /* 待审核或已通过的申请视为未结束 */
+        LIMIT 1
+    </select>
+
+    <!-- 提交认领申请 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO claim_application (
+            claim_no,                   /* 申请编号 */
+            item_id,                    /* 物品ID */
+            applicant_id,               /* 申请人ID */
+            proof_desc,                 /* 认领凭证 */
+            proof_image_url,            /* 凭证图片 */
+            status,                     /* 审核状态：默认1待审核 */
+            pickup_time                 /* 预约认领时间 */
+        ) VALUES (
+            #{claimNo, jdbcType=VARCHAR},
+            #{itemId, jdbcType=BIGINT},
+            #{applicantId, jdbcType=BIGINT},
+            #{proofDesc, jdbcType=VARCHAR},
+            #{proofImageUrl, jdbcType=VARCHAR},
+            1,                          /* 默认待审核 */
+            #{pickupTime, jdbcType=TIMESTAMP}
+        )
+    </insert>
+
+    <!-- 更新申请 -->
+    <update id="updateById">
+        UPDATE claim_application
+        <set>
+            <if test="proofDesc != null">proof_desc = #{proofDesc, jdbcType=VARCHAR},</if>
+            <if test="proofImageUrl != null">proof_image_url = #{proofImageUrl, jdbcType=VARCHAR},</if>
+            <if test="pickupTime != null">pickup_time = #{pickupTime, jdbcType=TIMESTAMP},</if>
+            <if test="status != null">status = #{status, jdbcType=TINYINT},</if>
+            <if test="auditUserId != null">audit_user_id = #{auditUserId, jdbcType=BIGINT},</if>
+            <if test="auditRemark != null">audit_remark = #{auditRemark, jdbcType=VARCHAR},</if>
+            <if test="auditTime != null">audit_time = #{auditTime, jdbcType=TIMESTAMP},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 更新申请状态 -->
+    <update id="updateStatus">
+        UPDATE claim_application
+        <set>
+            status = #{status, jdbcType=TINYINT},     /* 更新审核状态 */
+            <if test="auditUserId != null">audit_user_id = #{auditUserId, jdbcType=BIGINT},</if>
+            <if test="auditRemark != null">audit_remark = #{auditRemark, jdbcType=VARCHAR},</if>
+            <if test="auditTime != null">audit_time = #{auditTime, jdbcType=TIMESTAMP},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 审核通过时，同一物品其他待审核申请改为已拒绝 -->
+    <update id="updateOtherClaimsRejected">
+        UPDATE claim_application
+        <set>
+            status = 3,                   /* 改为已拒绝 */
+            audit_remark = '同一物品已有其他认领被审核通过',
+            update_time = NOW()
+        </set>
+        WHERE item_id = #{itemId, jdbcType=BIGINT}
+          AND id != #{claimId, jdbcType=BIGINT}
+          AND status = 1                  /* 仅更新待审核的申请 */
+    </update>
+
+    <!-- 查询物品的待审核申请数量 -->
+    <select id="getPendingClaimCount" resultType="int">
+        SELECT COUNT(*)                    /* 统计待审核申请数量 */
+        FROM claim_application
+        WHERE item_id = #{itemId, jdbcType=BIGINT}
+          AND status = 1                  /* 待审核状态 */
+    </select>
+
+</mapper>

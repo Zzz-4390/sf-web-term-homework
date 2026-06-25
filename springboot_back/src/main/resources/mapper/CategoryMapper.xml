@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.CategoryMapper">
+
+    <!-- 分类列映射 -->
+    <resultMap id="CategoryResultMap" type="com.campus.lostfound.entity.ItemCategory">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="category_name" property="categoryName" jdbcType="VARCHAR"/>
+        <result column="sort_no" property="sortNo" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="TINYINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 查询所有启用的分类 -->
+    <select id="findAll" resultMap="CategoryResultMap">
+        SELECT
+            id,                     /* 分类ID */
+            category_name,          /* 分类名称 */
+            sort_no,                /* 排序号 */
+            status,                 /* 状态 */
+            create_time             /* 创建时间 */
+        FROM item_category
+        WHERE status = 1            /* 只查启用的分类 */
+        ORDER BY sort_no ASC
+    </select>
+
+    <!-- 根据ID查询 -->
+    <select id="findById" resultMap="CategoryResultMap">
+        SELECT
+            id,                     /* 分类ID */
+            category_name,          /* 分类名称 */
+            sort_no,                /* 排序号 */
+            status,                 /* 状态 */
+            create_time             /* 创建时间 */
+        FROM item_category
+        WHERE id = #{id, jdbcType=BIGINT}
+    </select>
+
+</mapper>

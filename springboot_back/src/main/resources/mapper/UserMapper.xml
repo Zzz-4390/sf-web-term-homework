@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.UserMapper">
+
+    <!-- 用户列映射 -->
+    <resultMap id="UserResultMap" type="com.campus.lostfound.entity.SysUser">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="password" property="password" jdbcType="VARCHAR"/>
+        <result column="real_name" property="realName" jdbcType="VARCHAR"/>
+        <result column="phone" property="phone" jdbcType="VARCHAR"/>
+        <result column="email" property="email" jdbcType="VARCHAR"/>
+        <result column="avatar_url" property="avatarUrl" jdbcType="VARCHAR"/>
+        <result column="user_type" property="userType" jdbcType="TINYINT"/>
+        <result column="status" property="status" jdbcType="TINYINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <!-- 角色列表 -->
+        <collection property="roles" ofType="com.campus.lostfound.entity.SysRole" javaType="java.util.ArrayList">
+            <id column="role_id" property="id" jdbcType="BIGINT"/>
+            <result column="role_code" property="roleCode" jdbcType="VARCHAR"/>
+            <result column="role_name" property="roleName" jdbcType="VARCHAR"/>
+        </collection>
+    </resultMap>
+
+    <!-- 根据用户名查询用户，联查角色名称列表 -->
+    <select id="findByUsername" resultMap="UserResultMap">
+        SELECT
+            u.id,                     /* 用户ID */
+            u.username,               /* 登录账号 */
+            u.password,               /* 密码 */
+            u.real_name,              /* 真实姓名 */
+            u.phone,                  /* 手机号 */
+            u.email,                  /* 邮箱 */
+            u.avatar_url,             /* 头像地址 */
+            u.user_type,              /* 用户类型 */
+            u.status,                 /* 账号状态 */
+            u.create_time,            /* 创建时间 */
+            u.update_time,            /* 更新时间 */
+            r.id AS role_id,          /* 角色ID */
+            r.role_code,              /* 角色编码 */
+            r.role_name               /* 角色名称 */
+        FROM sys_user u
+        <!-- 联查用户角色关联表和角色表 -->
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        WHERE u.username = #{username, jdbcType=VARCHAR}
+    </select>
+
+    <!-- 根据ID查询用户带角色 -->
+    <select id="findById" resultMap="UserResultMap">
+        SELECT
+            u.id,                     /* 用户ID */
+            u.username,               /* 登录账号 */
+            u.password,               /* 密码 */
+            u.real_name,              /* 真实姓名 */
+            u.phone,                  /* 手机号 */
+            u.email,                  /* 邮箱 */
+            u.avatar_url,             /* 头像地址 */
+            u.user_type,              /* 用户类型 */
+            u.status,                 /* 账号状态 */
+            u.create_time,            /* 创建时间 */
+            u.update_time,            /* 更新时间 */
+            r.id AS role_id,          /* 角色ID */
+            r.role_code,              /* 角色编码 */
+            r.role_name               /* 角色名称 */
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        WHERE u.id = #{id, jdbcType=BIGINT}
+    </select>
+
+    <!-- 分页查询用户列表(支持keyword, userType, status筛选) -->
+    <select id="selectUserPage" resultMap="UserResultMap">
+        SELECT
+            u.id,                     /* 用户ID */
+            u.username,               /* 登录账号 */
+            u.password,               /* 密码 */
+            u.real_name,              /* 真实姓名 */
+            u.phone,                  /* 手机号 */
+            u.email,                  /* 邮箱 */
+            u.avatar_url,             /* 头像地址 */
+            u.user_type,              /* 用户类型 */
+            u.status,                 /* 账号状态 */
+            u.create_time,            /* 创建时间 */
+            u.update_time,            /* 更新时间 */
+            r.id AS role_id,          /* 角色ID */
+            r.role_code,              /* 角色编码 */
+            r.role_name               /* 角色名称 */
+        FROM sys_user u
+        LEFT JOIN sys_user_role ur ON u.id = ur.user_id
+        LEFT JOIN sys_role r ON ur.role_id = r.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                <!-- 模糊匹配用户名、真实姓名、手机号 -->
+                AND (u.username LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="userType != null">
+                <!-- 按用户类型筛选 -->
+                AND u.user_type = #{userType, jdbcType=TINYINT}
+            </if>
+            <if test="status != null">
+                <!-- 按账号状态筛选 -->
+                AND u.status = #{status, jdbcType=TINYINT}
+            </if>
+        </where>
+        ORDER BY u.create_time DESC
+        LIMIT #{offset, jdbcType=INTEGER}, #{pageSize, jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计用户总数 -->
+    <select id="countUserPage" resultType="long">
+        SELECT COUNT(DISTINCT u.id)   /* 统计用户总数 */
+        FROM sys_user u
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (u.username LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="userType != null">
+                AND u.user_type = #{userType, jdbcType=TINYINT}
+            </if>
+            <if test="status != null">
+                AND u.status = #{status, jdbcType=TINYINT}
+            </if>
+        </where>
+    </select>
+
+    <!-- 新增用户 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (
+            username,           /* 登录账号 */
+            password,           /* 密码 */
+            real_name,          /* 真实姓名 */
+            phone,              /* 手机号 */
+            email,              /* 邮箱 */
+            avatar_url,         /* 头像地址 */
+            user_type,          /* 用户类型 */
+            status              /* 账号状态 */
+        ) VALUES (
+            #{username, jdbcType=VARCHAR},
+            #{password, jdbcType=VARCHAR},
+            #{realName, jdbcType=VARCHAR},
+            #{phone, jdbcType=VARCHAR},
+            #{email, jdbcType=VARCHAR},
+            #{avatarUrl, jdbcType=VARCHAR},
+            #{userType, jdbcType=TINYINT},
+            #{status, jdbcType=TINYINT}
+        )
+    </insert>
+
+    <!-- 修改用户状态 -->
+    <update id="updateStatus">
+        UPDATE sys_user
+        <set>
+            status = #{status, jdbcType=TINYINT},     /* 更新账号状态 */
+            update_time = NOW()                        /* 更新修改时间 */
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 更新用户 -->
+    <update id="updateById">
+        UPDATE sys_user
+        <set>
+            <if test="username != null">username = #{username, jdbcType=VARCHAR},</if>
+            <if test="password != null">password = #{password, jdbcType=VARCHAR},</if>
+            <if test="realName != null">real_name = #{realName, jdbcType=VARCHAR},</if>
+            <if test="phone != null">phone = #{phone, jdbcType=VARCHAR},</if>
+            <if test="email != null">email = #{email, jdbcType=VARCHAR},</if>
+            <if test="avatarUrl != null">avatar_url = #{avatarUrl, jdbcType=VARCHAR},</if>
+            <if test="userType != null">user_type = #{userType, jdbcType=TINYINT},</if>
+            <if test="status != null">status = #{status, jdbcType=TINYINT},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 删除用户角色 -->
+    <delete id="deleteUserRoles">
+        DELETE FROM sys_user_role
+        WHERE user_id = #{userId, jdbcType=BIGINT}
+    </delete>
+
+    <!-- 插入用户角色 -->
+    <insert id="insertUserRole">
+        INSERT INTO sys_user_role (
+            user_id,          /* 用户ID */
+            role_id           /* 角色ID */
+        ) VALUES (
+            #{userId, jdbcType=BIGINT},
+            #{roleId, jdbcType=BIGINT}
+        )
+    </insert>
+
+</mapper>

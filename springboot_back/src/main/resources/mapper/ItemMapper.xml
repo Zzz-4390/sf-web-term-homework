@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.ItemMapper">
+
+    <!-- 物品列映射（包含联查字段） -->
+    <resultMap id="ItemResultMap" type="com.campus.lostfound.entity.LostFoundItem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="item_no" property="itemNo" jdbcType="VARCHAR"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="item_type" property="itemType" jdbcType="TINYINT"/>
+        <result column="category_id" property="categoryId" jdbcType="VARCHAR"/>
+        <result column="location_id" property="locationId" jdbcType="VARCHAR"/>
+        <result column="owner_id" property="ownerId" jdbcType="BIGINT"/>
+        <result column="item_name" property="itemName" jdbcType="VARCHAR"/>
+        <result column="color" property="color" jdbcType="VARCHAR"/>
+        <result column="brand" property="brand" jdbcType="VARCHAR"/>
+        <result column="feature_desc" property="featureDesc" jdbcType="VARCHAR"/>
+        <result column="occur_time" property="occurTime" jdbcType="TIMESTAMP"/>
+        <result column="contact_name" property="contactName" jdbcType="VARCHAR"/>
+        <result column="contact_phone" property="contactPhone" jdbcType="VARCHAR"/>
+        <result column="image_url" property="imageUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="TINYINT"/>
+        <result column="expire_time" property="expireTime" jdbcType="TIMESTAMP"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="publish_time" property="publishTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <!-- 联查字段：分类名称 -->
+        <result column="category_name" property="categoryName" jdbcType="VARCHAR"/>
+        <!-- 联查字段：地点名称 -->
+        <result column="location_name" property="locationName" jdbcType="VARCHAR"/>
+        <!-- 联查字段：发布人真实姓名 -->
+        <result column="owner_real_name" property="ownerRealName" jdbcType="VARCHAR"/>
+        <!-- 联查字段：发布人头像 -->
+        <result column="owner_avatar_url" property="ownerAvatarUrl" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 物品图片列映射 -->
+    <resultMap id="ItemImageResultMap" type="com.campus.lostfound.entity.ItemImage">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="image_url" property="imageUrl" jdbcType="VARCHAR"/>
+        <result column="sort_no" property="sortNo" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 物品分页查询：联查 lost_found_item, sys_user -->
+    <select id="selectItemPage" resultMap="ItemResultMap">
+        SELECT
+            i.id,                          /* 物品ID */
+            i.item_no,                     /* 物品编号 */
+            i.title,                       /* 物品标题 */
+            i.item_type,                   /* 信息类型：1失物 2拾物 */
+            i.category_id AS category_name,/* 分类名称（直接存储） */
+            i.location_id AS location_name,/* 地点名称（直接存储） */
+            i.category_id,                 /* 分类名称 */
+            i.location_id,                 /* 地点名称 */
+            i.owner_id,                    /* 发布人ID */
+            i.item_name,                   /* 物品名称 */
+            i.color,                       /* 颜色 */
+            i.brand,                       /* 品牌 */
+            i.feature_desc,                /* 特征描述 */
+            i.occur_time,                  /* 遗失/拾取时间 */
+            i.contact_name,                /* 联系人 */
+            i.contact_phone,              /* 联系电话 */
+            i.image_url,                   /* 封面图 */
+            i.status,                      /* 状态 */
+            i.expire_time,                 /* 过期时间 */
+            i.view_count,                  /* 浏览次数 */
+            i.publish_time,                /* 发布时间 */
+            i.create_time,                 /* 创建时间 */
+            i.update_time,                 /* 更新时间 */
+            u.real_name AS owner_real_name,      /* 联查：发布人真实姓名 */
+            u.avatar_url AS owner_avatar_url     /* 联查：发布人头像 */
+        FROM lost_found_item i
+        <!-- 联查系统用户表（发布人） -->
+        LEFT JOIN sys_user u ON i.owner_id = u.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                <!-- 关键词模糊搜索：匹配物品标题、物品名称、分类名称、地点名称、联系人姓名 -->
+                AND (i.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.item_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.category_id LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.location_id LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.contact_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="itemType != null">
+                <!-- 按信息类型筛选 -->
+                AND i.item_type = #{itemType, jdbcType=TINYINT}
+            </if>
+            <if test="categoryId != null and categoryId != ''">
+                <!-- 按分类名称模糊筛选 -->
+                AND i.category_id LIKE CONCAT('%', #{categoryId, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="locationId != null and locationId != ''">
+                <!-- 按地点名称模糊筛选 -->
+                AND i.location_id LIKE CONCAT('%', #{locationId, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="status != null">
+                <!-- 按物品状态筛选 -->
+                AND i.status = #{status, jdbcType=TINYINT}
+            </if>
+            <if test="ownerId != null">
+                <!-- 按发布人筛选 -->
+                AND i.owner_id = #{ownerId, jdbcType=BIGINT}
+            </if>
+        </where>
+        ORDER BY i.publish_time DESC        /* 按发布时间降序 */
+        LIMIT #{offset, jdbcType=INTEGER}, #{pageSize, jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计物品总数 -->
+    <select id="countItemPage" resultType="long">
+        SELECT COUNT(DISTINCT i.id)         /* 统计物品总数 */
+        FROM lost_found_item i
+        LEFT JOIN sys_user u ON i.owner_id = u.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (i.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.item_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.category_id LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.location_id LIKE CONCAT('%', #{keyword}, '%')
+                     OR i.contact_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="itemType != null">
+                AND i.item_type = #{itemType, jdbcType=TINYINT}
+            </if>
+            <if test="categoryId != null and categoryId != ''">
+                AND i.category_id LIKE CONCAT('%', #{categoryId, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="locationId != null and locationId != ''">
+                AND i.location_id LIKE CONCAT('%', #{locationId, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="status != null">
+                AND i.status = #{status, jdbcType=TINYINT}
+            </if>
+            <if test="ownerId != null">
+                AND i.owner_id = #{ownerId, jdbcType=BIGINT}
+            </if>
+        </where>
+    </select>
+
+    <!-- 物品详情：联查发布人 -->
+    <select id="selectItemDetail" resultMap="ItemResultMap">
+        SELECT
+            i.id,                          /* 物品ID */
+            i.item_no,                     /* 物品编号 */
+            i.title,                       /* 物品标题 */
+            i.item_type,                   /* 信息类型 */
+            i.category_id AS category_name,/* 分类名称（直接存储） */
+            i.location_id AS location_name,/* 地点名称（直接存储） */
+            i.category_id,                 /* 分类名称 */
+            i.location_id,                 /* 地点名称 */
+            i.owner_id,                    /* 发布人ID */
+            i.item_name,                   /* 物品名称 */
+            i.color,                       /* 颜色 */
+            i.brand,                       /* 品牌 */
+            i.feature_desc,                /* 特征描述 */
+            i.occur_time,                  /* 遗失/拾取时间 */
+            i.contact_name,                /* 联系人 */
+            i.contact_phone,              /* 联系电话 */
+            i.image_url,                   /* 封面图 */
+            i.status,                      /* 状态 */
+            i.expire_time,                 /* 过期时间 */
+            i.view_count,                  /* 浏览次数 */
+            i.publish_time,                /* 发布时间 */
+            i.create_time,                 /* 创建时间 */
+            i.update_time,                 /* 更新时间 */
+            u.real_name AS owner_real_name,      /* 联查：发布人真实姓名 */
+            u.avatar_url AS owner_avatar_url     /* 联查：发布人头像地址 */
+        FROM lost_found_item i
+        LEFT JOIN sys_user u ON i.owner_id = u.id
+        WHERE i.id = #{id, jdbcType=BIGINT}
+    </select>
+
+    <!-- 查询物品图片列表 -->
+    <select id="selectImagesByItemId" resultMap="ItemImageResultMap">
+        SELECT
+            id,                         /* 图片ID */
+            item_id,                    /* 物品ID */
+            image_url,                  /* 图片地址 */
+            sort_no,                    /* 排序号 */
+            create_time                 /* 创建时间 */
+        FROM item_image
+        WHERE item_id = #{itemId, jdbcType=BIGINT}
+        ORDER BY sort_no ASC
+    </select>
+
+    <!-- 批量查询物品图片列表 -->
+    <select id="selectImagesByItemIds" resultMap="ItemImageResultMap">
+        SELECT
+            id,                         /* 图片ID */
+            item_id,                    /* 物品ID */
+            image_url,                  /* 图片地址 */
+            sort_no,                    /* 排序号 */
+            create_time                 /* 创建时间 */
+        FROM item_image
+        WHERE item_id IN
+        <foreach collection="itemIds" item="itemId" open="(" separator="," close=")">
+            #{itemId, jdbcType=BIGINT}
+        </foreach>
+        ORDER BY item_id ASC, sort_no ASC
+    </select>
+
+    <!-- 发布物品 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO lost_found_item (
+            item_no,                    /* 物品编号 */
+            title,                      /* 物品标题 */
+            item_type,                  /* 信息类型 */
+            category_id,                /* 分类ID */
+            location_id,                /* 地点ID */
+            owner_id,                   /* 发布人ID */
+            item_name,                  /* 物品名称 */
+            color,                      /* 颜色 */
+            brand,                      /* 品牌 */
+            feature_desc,               /* 特征描述 */
+            occur_time,                 /* 遗失/拾取时间 */
+            contact_name,               /* 联系人 */
+            contact_phone,             /* 联系电话 */
+            image_url,                  /* 封面图 */
+            status,                     /* 状态 */
+            expire_time,                /* 过期时间 */
+            publish_time                /* 发布时间 */
+        ) VALUES (
+            #{itemNo, jdbcType=VARCHAR},
+            #{title, jdbcType=VARCHAR},
+            #{itemType, jdbcType=TINYINT},
+            #{categoryId, jdbcType=VARCHAR},
+            #{locationId, jdbcType=VARCHAR},
+            #{ownerId, jdbcType=BIGINT},
+            #{itemName, jdbcType=VARCHAR},
+            #{color, jdbcType=VARCHAR},
+            #{brand, jdbcType=VARCHAR},
+            #{featureDesc, jdbcType=VARCHAR},
+            #{occurTime, jdbcType=TIMESTAMP},
+            #{contactName, jdbcType=VARCHAR},
+            #{contactPhone, jdbcType=VARCHAR},
+            #{imageUrl, jdbcType=VARCHAR},
+            #{status, jdbcType=TINYINT},
+            #{expireTime, jdbcType=TIMESTAMP},
+            NOW()
+        )
+    </insert>
+
+    <!-- 添加物品图片 -->
+    <insert id="insertImage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO item_image (
+            item_id,
+            image_url,
+            sort_no,
+            create_time
+        ) VALUES (
+            #{itemId, jdbcType=BIGINT},
+            #{imageUrl, jdbcType=VARCHAR},
+            #{sortNo, jdbcType=INTEGER},
+            NOW()
+        )
+    </insert>
+
+    <!-- 删除物品的所有图片 -->
+    <delete id="deleteImagesByItemId">
+        DELETE FROM item_image
+        WHERE item_id = #{itemId, jdbcType=BIGINT}
+    </delete>
+
+    <update id="updateById">
+        UPDATE lost_found_item
+        <set>
+            <if test="title != null">title = #{title, jdbcType=VARCHAR},</if>
+            <if test="itemType != null">item_type = #{itemType, jdbcType=TINYINT},</if>
+            <if test="categoryId != null and categoryId != ''">category_id = #{categoryId, jdbcType=VARCHAR},</if>
+            <if test="locationId != null and locationId != ''">location_id = #{locationId, jdbcType=VARCHAR},</if>
+            <if test="itemName != null">item_name = #{itemName, jdbcType=VARCHAR},</if>
+            <if test="color != null">color = #{color, jdbcType=VARCHAR},</if>
+            <if test="brand != null">brand = #{brand, jdbcType=VARCHAR},</if>
+            <if test="featureDesc != null">feature_desc = #{featureDesc, jdbcType=VARCHAR},</if>
+            <if test="occurTime != null">occur_time = #{occurTime, jdbcType=TIMESTAMP},</if>
+            <if test="contactName != null">contact_name = #{contactName, jdbcType=VARCHAR},</if>
+            <if test="contactPhone != null">contact_phone = #{contactPhone, jdbcType=VARCHAR},</if>
+            <if test="imageUrl != null">image_url = #{imageUrl, jdbcType=VARCHAR},</if>
+            <if test="expireTime != null">expire_time = #{expireTime, jdbcType=TIMESTAMP},</if>
+            <if test="status != null">status = #{status, jdbcType=TINYINT},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 更新物品状态 -->
+    <update id="updateStatus">
+        UPDATE lost_found_item
+        <set>
+            status = #{status, jdbcType=TINYINT},     /* 更新状态 */
+            <if test="updateTime != null">
+                update_time = #{updateTime, jdbcType=TIMESTAMP}
+            </if>
+            <if test="updateTime == null">
+                update_time = NOW()
+            </if>
+        </set>
+        WHERE id = #{id, jdbcType=BIGINT}
+    </update>
+
+    <!-- 关键信息重复校验：同一用户发布相同 itemName + title 的禁止发布 -->
+    <select id="selectDuplicateItem" resultMap="ItemResultMap">
+        SELECT
+            i.id,                          /* 物品ID */
+            i.title,                       /* 物品标题 */
+            i.item_name,                   /* 物品名称 */
+            i.owner_id,                    /* 发布人ID */
+            i.publish_time,                /* 发布时间 */
+            i.status                       /* 状态 */
+        FROM lost_found_item i
+        WHERE i.owner_id = #{ownerId, jdbcType=BIGINT}
+          AND i.item_name = #{itemName, jdbcType=VARCHAR}
+          AND i.title = #{title, jdbcType=VARCHAR}
+          AND i.status IN (1, 2)           /* 待认领或审核中的有效记录 */
+        LIMIT 1
+    </select>
+
+    <!-- 发布频率校验：统计该用户最近10分钟内发布的物品数 -->
+    <select id="countRecentItems" resultType="int">
+        SELECT COUNT(*)
+        FROM lost_found_item
+        WHERE owner_id = #{ownerId, jdbcType=BIGINT}
+          AND publish_time >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)
+    </select>
+
+    <!-- 查询已过期待下架物品 -->
+    <select id="selectExpiredItems" resultMap="ItemResultMap">
+        SELECT
+            i.id,                          /* 物品ID */
+            i.item_no,                     /* 物品编号 */
+            i.title,                       /* 物品标题 */
+            i.status,                      /* 状态 */
+            i.expire_time,                 /* 过期时间 */
+            i.owner_id                     /* 发布人ID */
+        FROM lost_found_item i
+        WHERE i.status IN (1, 2)           /* 待认领或审核中的物品 */
+          AND i.expire_time &lt; NOW()      /* 已超过过期时间 */
+    </select>
+
+</mapper>

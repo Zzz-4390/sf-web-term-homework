@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.StatusLogMapper">
+
+    <!-- 状态日志列映射 -->
+    <resultMap id="StatusLogResultMap" type="com.campus.lostfound.entity.ItemStatusLog">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="from_status" property="fromStatus" jdbcType="TINYINT"/>
+        <result column="to_status" property="toStatus" jdbcType="TINYINT"/>
+        <result column="operator_id" property="operatorId" jdbcType="BIGINT"/>
+        <result column="reason" property="reason" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 插入状态日志 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO item_status_log (
+            item_id,              /* 物品ID */
+            from_status,          /* 原状态 */
+            to_status,            /* 新状态 */
+            operator_id,          /* 操作人ID */
+            reason                /* 变更原因 */
+        ) VALUES (
+            #{itemId, jdbcType=BIGINT},
+            #{fromStatus, jdbcType=TINYINT},
+            #{toStatus, jdbcType=TINYINT},
+            #{operatorId, jdbcType=BIGINT},
+            #{reason, jdbcType=VARCHAR}
+        )
+    </insert>
+
+</mapper>

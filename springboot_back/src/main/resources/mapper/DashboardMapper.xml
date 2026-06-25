@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.lostfound.mapper.DashboardMapper">
+
+    <!-- 首页统计卡片：待审核申请数、今日新增物品数、过期物品数、总物品数 -->
+    <select id="selectSummary" resultType="java.util.Map">
+        SELECT
+            /* 待审核申请数：claim_application表中状态为1（待审核）的记录数 */
+            (SELECT COUNT(*) FROM claim_application WHERE status = 1) AS `pending`,
+            /* 今日新增物品数：lost_found_item中当天发布的记录数 */
+            (SELECT COUNT(*) FROM lost_found_item WHERE DATE(publish_time) = CURDATE()) AS `today`,
+            /* 过期物品数：lost_found_item中状态为4（已过期）的记录数 */
+            (SELECT COUNT(*) FROM lost_found_item WHERE status = 4) AS `expired`,
+            /* 总物品数：lost_found_item所有记录 */
+            (SELECT COUNT(*) FROM lost_found_item) AS `total`
+    </select>
+
+    <!-- 最新失物列表，联查发布人 -->
+    <select id="selectLatestItems" resultType="java.util.Map">
+        SELECT
+            i.id,                                    /* 物品ID */
+            i.title,                                 /* 物品标题 */
+            i.item_name,                             /* 物品名称 */
+            i.status,                                /* 物品状态 */
+            i.publish_time,                          /* 发布时间 */
+            i.image_url,                             /* 封面图 */
+            i.item_type,                             /* 信息类型 */
+            i.location_id AS location_name,          /* 地点名称（直接存储） */
+            i.category_id AS category_name,          /* 分类名称（直接存储） */
+            u.real_name AS publisher_name            /* 联查：发布人姓名 */
+        FROM lost_found_item i
+        LEFT JOIN sys_user u ON i.owner_id = u.id
+        ORDER BY i.publish_time DESC
+        LIMIT #{limit, jdbcType=INTEGER}
+    </select>
+
+    <!-- 待审核申请列表，联查物品、申请人 -->
+    <select id="selectPendingClaims" resultType="java.util.Map">
+        SELECT
+            ca.id AS claimId,                        /* 认领申请ID */
+            ca.item_id,                              /* 物品ID */
+            i.title,                            /* 联查：物品标题 */
+            u.real_name AS applicantName,            /* 联查：申请人真实姓名 */
+            u.avatar_url AS applicantAvatar,         /* 联查：申请人头像 */
+            ca.status,                               /* 申请状态 */
+            ca.create_time                           /* 申请时间 */
+        FROM claim_application ca
+        LEFT JOIN lost_found_item i ON ca.item_id = i.id
+        LEFT JOIN sys_user u ON ca.applicant_id = u.id
+        WHERE ca.status = 1                          /* 只查待审核的申请 */
+        ORDER BY ca.create_time ASC
+        LIMIT #{limit, jdbcType=INTEGER}
+    </select>
+
+    <!-- 近N天趋势：按日期统计新增物品数和认领数 -->
+    <select id="selectTrend" resultType="java.util.Map">
+        SELECT
+            date_range.date,                         /* 日期 */
+            IFNULL(new_items.cnt, 0) AS newItemCount, /* 当日新增物品数 */
+            IFNULL(claim_counts.cnt, 0) AS claimCount /* 当日认领数 */
+        FROM (
+            /* 生成连续日期序列：近N天 */
+            SELECT DATE_SUB(CURDATE(), INTERVAL seq.day DAY) AS date
+            FROM (
+                SELECT 0 AS day UNION SELECT 1 UNION SELECT 2 UNION SELECT 3
+                UNION SELECT 4 UNION SELECT 5 UNION SELECT 6
+                <if test="days != null and days > 7">
+                    UNION SELECT 7 UNION SELECT 8 UNION SELECT 9
+                    UNION SELECT 10 UNION SELECT 11 UNION SELECT 12 UNION SELECT 13
+                </if>
+            ) seq
+            <if test="days != null and days > 0">
+                WHERE seq.day &lt; #{days, jdbcType=INTEGER}
+            </if>
+            <if test="days == null">
+                WHERE seq.day &lt; 7
+            </if>
+        ) date_range
+        LEFT JOIN (
+            /* 按日期统计新增物品数量 */
+            SELECT
+                DATE(publish_time) AS item_date,
+                COUNT(*) AS cnt
+            FROM lost_found_item
+            WHERE publish_time &gt;= DATE_SUB(CURDATE(), INTERVAL 
+                <if test="days != null">#{days, jdbcType=INTEGER}</if>
+                <if test="days == null">7</if>
+                DAY)
+            GROUP BY DATE(publish_time)
+        ) new_items ON date_range.date = new_items.item_date
+        LEFT JOIN (
+            /* 按日期统计认领申请通过数量 */
+            SELECT
+                DATE(audit_time) AS claim_date,
+                COUNT(*) AS cnt
+            FROM claim_application
+            WHERE status = 2                          /* 已通过的认领 */
+              AND audit_time &gt;= DATE_SUB(CURDATE(), INTERVAL 
+                <if test="days != null">#{days, jdbcType=INTEGER}</if>
+                <if test="days == null">7</if>
+                DAY)
+            GROUP BY DATE(audit_time)
+        ) claim_counts ON date_range.date = claim_counts.claim_date
+        ORDER BY date_range.date ASC
+    </select>
+
+</mapper>
